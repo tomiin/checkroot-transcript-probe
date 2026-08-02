@@ -1,0 +1,36 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+// Minimal reproduction of the multi-tree membership pattern.
+// Two independent trees, one membership check against each.
+export ledger treeA: HistoricMerkleTree<4, Bytes<32>>;
+export ledger treeB: HistoricMerkleTree<4, Bytes<32>>;
+export ledger proofCount: Counter;
+
+witness localSecretKey(): Bytes<32>;
+witness pathA(leaf: Bytes<32>): MerkleTreePath<4, Bytes<32>>;
+witness pathB(leaf: Bytes<32>): MerkleTreePath<4, Bytes<32>>;
+
+export pure circuit leafFor(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "probe:leaf:v1"), sk]);
+}
+
+export circuit enrolA(leaf: Bytes<32>): [] {
+  treeA.insert(disclose(leaf));
+}
+
+export circuit enrolB(leaf: Bytes<32>): [] {
+  treeB.insert(disclose(leaf));
+}
+
+// Membership in EITHER tree. The final boolean is never disclosed.
+// Question under test: does the transcript still reveal which one?
+export circuit proveEither(): [] {
+  const sk = localSecretKey();
+  const leaf = leafFor(sk);
+  const inA = treeA.checkRoot((merkleTreePathRoot<4, Bytes<32>>(pathA(leaf))));
+  const inB = treeB.checkRoot((merkleTreePathRoot<4, Bytes<32>>(pathB(leaf))));
+  assert(inA || inB, "probe: member of neither tree");
+  proofCount.increment(1);
+}

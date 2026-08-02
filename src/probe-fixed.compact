@@ -1,0 +1,35 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+// The FIX: one shared tree. The issuer is folded into the leaf instead of
+// being encoded by which tree you check against.
+export ledger tree: HistoricMerkleTree<4, Bytes<32>>;
+export ledger proofCount: Counter;
+
+witness localSecretKey(): Bytes<32>;
+witness firstIssuer(): Bytes<32>;
+witness secondIssuer(): Bytes<32>;
+witness pathFirst(leaf: Bytes<32>): MerkleTreePath<4, Bytes<32>>;
+witness pathSecond(leaf: Bytes<32>): MerkleTreePath<4, Bytes<32>>;
+
+export pure circuit taggedLeaf(sk: Bytes<32>, issuer: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "probe:leaf:v2"), sk, issuer]);
+}
+
+export circuit enrol(leaf: Bytes<32>): [] {
+  tree.insert(disclose(leaf));
+}
+
+// Prove TWO attestations from DISTINCT issuers, against the same tree.
+export circuit proveTwoDistinct(): [] {
+  const sk = localSecretKey();
+  const i1 = firstIssuer();
+  const i2 = secondIssuer();
+  assert(disclose(!(i1 == i2)), "probe: issuers must differ");
+
+  const ok1 = tree.checkRoot(disclose(merkleTreePathRoot<4, Bytes<32>>(pathFirst(taggedLeaf(sk, i1)))));
+  const ok2 = tree.checkRoot(disclose(merkleTreePathRoot<4, Bytes<32>>(pathSecond(taggedLeaf(sk, i2)))));
+  assert(ok1 && ok2, "probe: need two distinct attestations");
+  proofCount.increment(1);
+}

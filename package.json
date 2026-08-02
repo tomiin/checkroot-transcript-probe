@@ -1,0 +1,18 @@
+{
+  "name": "docs-verify",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "probe1": "compact compile --skip-zk src/probe-nodisclose.compact src/managed/probe-nodisclose",
+    "probe2": "compact compile --skip-zk src/probe.compact src/managed/probe",
+    "probe3": "tsx src/run.ts",
+    "probe4": "compact compile --skip-zk src/probe-fixed.compact src/managed/probe-fixed && tsx src/run-fixed.ts"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.16.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
